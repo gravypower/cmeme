@@ -47,21 +47,36 @@ def encode_image(img: np.ndarray) -> bytes:
 
 
 # ── Detection cache (the UI detects first, then swaps the same image) ────────
+#
+# Kept only briefly: an entry is dropped as soon as a swap using it completes,
+# and never lives longer than _CACHE_TTL, in line with the no-retention policy.
 
-_cache: OrderedDict[str, list[Face]] = OrderedDict()
+_cache: OrderedDict[str, tuple[list[Face], float]] = OrderedDict()
 _CACHE_SIZE = 64
+_CACHE_TTL = 300.0
+
+
+def _cache_key(data: bytes) -> str:
+    return hashlib.sha1(data).hexdigest()
 
 
 def _meme_faces(data: bytes, img: np.ndarray) -> list[Face]:
-    key = hashlib.sha1(data).hexdigest()
+    now = time.monotonic()
+    for stale in [k for k, (_, ts) in _cache.items() if now - ts > _CACHE_TTL]:
+        del _cache[stale]
+    key = _cache_key(data)
     if key in _cache:
         _cache.move_to_end(key)
-        return _cache[key]
+        return _cache[key][0]
     faces = detect_meme_faces(img)
-    _cache[key] = faces
+    _cache[key] = (faces, now)
     while len(_cache) > _CACHE_SIZE:
         _cache.popitem(last=False)
     return faces
+
+
+def _forget_meme(data: bytes) -> None:
+    _cache.pop(_cache_key(data), None)
 
 
 def detect(data: bytes, purpose: str = "meme") -> list[dict]:
@@ -106,9 +121,12 @@ def _parse_face_map(face_map: dict, n_faces: int, n_sources: int) -> dict[int, i
     mapping = {}
     for key, value in face_map.items():
         try:
-            m_idx, s_idx = int(key), int(value)
+            m_idx = int(key)
         except (TypeError, ValueError):
             raise ValueError("face_map must map meme face indices to source face indices.") from None
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(f"Source face index for meme face {m_idx} must be an integer.")
+        s_idx = value
         if not 0 <= m_idx < n_faces:
             raise ValueError(f"Meme face index {m_idx} is out of range ({n_faces} faces).")
         if not 0 <= s_idx < n_sources:
@@ -164,7 +182,7 @@ def swap(meme_data: bytes, source_data: list[bytes], face_map: dict | None = Non
                 "No face found in the meme. Draw a box around the face you want to replace."
             )
 
-        mapping = (_parse_face_map(face_map, len(faces), len(sources)) if face_map
+        mapping = (_parse_face_map(face_map, len(faces), len(sources)) if face_map is not None
                    else auto_assign(faces, len(sources)))
 
         result = meme.copy()
@@ -182,6 +200,8 @@ def swap(meme_data: bytes, source_data: list[bytes], face_map: dict | None = Non
 
         if upscaler is not None:
             result = upscaler.upscale(result)
+
+        _forget_meme(meme_data)
 
     info = {
         "faces_swapped": len(mapping),

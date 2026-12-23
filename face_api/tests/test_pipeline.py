@@ -68,6 +68,26 @@ def test_face_map_validation():
         pipeline._parse_face_map({"0": 1}, 2, 1)
     with pytest.raises(ValueError):
         pipeline._parse_face_map({"x": 0}, 2, 1)
+    for bad in ("0", 0.5, True, None):
+        with pytest.raises(ValueError):
+            pipeline._parse_face_map({"0": bad}, 2, 1)
+    assert pipeline._parse_face_map({}, 2, 1) == {}
+
+
+def test_detection_cache_expires_and_is_forgotten(monkeypatch):
+    calls = []
+    monkeypatch.setattr(pipeline, "detect_meme_faces", lambda img: calls.append(1) or [])
+    clock = [1000.0]
+    monkeypatch.setattr(pipeline.time, "monotonic", lambda: clock[0])
+    pipeline._cache.clear()
+    pipeline._meme_faces(b"a", None)
+    pipeline._meme_faces(b"a", None)
+    assert len(calls) == 1                                  # cached
+    clock[0] += pipeline._CACHE_TTL + 1
+    pipeline._meme_faces(b"a", None)
+    assert len(calls) == 2                                  # expired
+    pipeline._forget_meme(b"a")
+    assert not pipeline._cache                              # dropped after a swap
 
 
 def test_manual_face_is_clamped_and_validated():

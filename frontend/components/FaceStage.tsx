@@ -177,23 +177,35 @@ export default function FaceStage(props: {
     error.value = null;
     const files = [...faceFiles.value];
     const previews = [...facePreviews.value];
-    for (const file of incoming) {
-      if (files.length >= MAX_FACES) {
-        error.value = `You can keep up to ${MAX_FACES} face photos.`;
-        break;
-      }
-      try {
-        const faces = await detectFaces(file, "source");
-        if (faces.length === 0) {
-          error.value = `No face found in "${file.name}" — photo not added.`;
-          continue;
+    const room = MAX_FACES - files.length;
+    if (incoming.length > room) {
+      error.value = `You can keep up to ${MAX_FACES} face photos.`;
+    }
+    // Check all photos at once; results keep the order they were picked in.
+    const checked = await Promise.all(
+      incoming.slice(0, Math.max(room, 0)).map(async (file) => {
+        try {
+          const faces = await detectFaces(file, "source");
+          if (faces.length === 0) {
+            return { error: `No face found in "${file.name}" — photo not added.` };
+          }
+          const objectUrl = URL.createObjectURL(file);
+          try {
+            return { file, preview: await toJpegDataUrl(objectUrl) };
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        } catch (err) {
+          return { error: `Couldn't check "${file.name}": ${(err as Error).message}` };
         }
-        const objectUrl = URL.createObjectURL(file);
-        previews.push(await toJpegDataUrl(objectUrl));
-        URL.revokeObjectURL(objectUrl);
-        files.push(file);
-      } catch (err) {
-        error.value = `Couldn't check "${file.name}": ${(err as Error).message}`;
+      }),
+    );
+    for (const item of checked) {
+      if (item.file) {
+        files.push(item.file);
+        previews.push(item.preview);
+      } else {
+        error.value = item.error ?? null;
       }
     }
     validating.value = false;
