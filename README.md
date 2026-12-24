@@ -21,7 +21,8 @@ where. A choice of swap, restoration and upscaling models controls the quality.
 
 Everything runs locally on ONNX Runtime. The three core models are downloaded
 automatically on first start (~700 MB); the rest are optional and are fetched
-when you click **Download** next to them in the *Models & quality* panel.
+when you click **Download** next to them in the *Models & quality* panel. Docker
+turns those buttons off by default; set `ALLOW_MODEL_DOWNLOAD=1` in `.env` to use them.
 
 | Kind | Models | What it does |
 |------|--------|--------------|
@@ -79,9 +80,19 @@ instead of `onnxruntime`.
 |----------|---------|---------|
 | `BACKEND_URL` (frontend) | `http://localhost:8001` | Where the proxy sends requests |
 | `MODELS_DIR` | `face_api/models` | Where model files are stored |
-| `ALLOW_MODEL_DOWNLOAD` | `1` | Set `0` so the server never downloads models (recommended when public) |
+| `ALLOW_MODEL_DOWNLOAD` | `1` (`core` in Docker) | `1`: anyone using the app can download optional models; `core`: only core models, at startup; `0`: never download |
 | `MAX_LOADED_MODELS` | `4` | Optional models kept in memory at once |
 | `ORT_PROVIDERS` | `auto` | Force ONNX Runtime providers, e.g. `CPUExecutionProvider` |
+
+## Limits, privacy and labelling
+
+- Uploads are processed in memory and not written to disk. Face positions from
+  detection are dropped after the swap, or after 5 minutes without one.
+- Images are limited to 20 MB and 36 megapixels.
+- The frontend limits each visitor to 10 swaps, 60 detections and 10 model
+  downloads per minute. The backend also refuses work when too many uploads are in progress.
+- Every result carries a visible "AI-edited" badge and matching IPTC metadata.
+- In Docker, the Python API is only reachable from the host machine (port 8001).
 
 ## API
 
@@ -110,6 +121,8 @@ cmeme/
 ├── face_api/                   ← Python backend
 │   ├── main.py                 ← FastAPI endpoints
 │   ├── pipeline.py             ← detect → assign → swap → restore → upscale
+│   ├── guard.py                ← upload size and concurrency limits
+│   ├── label.py                ← "AI-edited" badge and metadata
 │   ├── registry.py             ← model catalog, downloads, session cache
 │   ├── detection.py            ← SCRFD + ArcFace + cartoon fallback
 │   ├── processors.py           ← swappers, restorers, occluder, upscaler

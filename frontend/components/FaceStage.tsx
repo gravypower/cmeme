@@ -101,13 +101,21 @@ export default function FaceStage(props: {
       const saved = loadJson<Partial<SwapOptions> | null>(OPTIONS_KEY, null);
       const next = { ...DEFAULT_OPTIONS, ...(saved ?? {}) };
       if (!has(next.swapModel)) {
-        next.swapModel = list.find((m) => m.kind === "swapper" && m.default)?.id ?? "";
+        next.swapModel = list.find((m) =>
+          m.kind === "swapper" && m.default
+        )?.id ?? "";
       }
-      if (next.enhancer !== "none" && !has(next.enhancer)) next.enhancer = "none";
-      if (next.upscaler !== "none" && !has(next.upscaler)) next.upscaler = "none";
+      if (next.enhancer !== "none" && !has(next.enhancer)) {
+        next.enhancer = "none";
+      }
+      if (next.upscaler !== "none" && !has(next.upscaler)) {
+        next.upscaler = "none";
+      }
       // First visit: turn restoration on if a restorer is already installed.
       if (!saved) {
-        const ready = list.find((m) => m.kind === "enhancer" && m.status === "installed");
+        const ready = list.find((m) =>
+          m.kind === "enhancer" && m.status === "installed"
+        );
         if (ready) next.enhancer = ready.id;
       }
       options.value = next;
@@ -115,7 +123,8 @@ export default function FaceStage(props: {
   }, []);
 
   // Poll while anything is downloading.
-  const downloading = models.value?.models.some((m) => m.status === "downloading") ?? false;
+  const downloading =
+    models.value?.models.some((m) => m.status === "downloading") ?? false;
   useEffect(() => {
     if (!downloading) return;
     const timer = setInterval(refreshModels, 1500);
@@ -124,7 +133,9 @@ export default function FaceStage(props: {
 
   async function downloadModel(id: string) {
     try {
-      await ensureOk(await fetch(`/api/models/${id}/download`, { method: "POST" }));
+      await ensureOk(
+        await fetch(`/api/models/${id}/download`, { method: "POST" }),
+      );
     } catch (err) {
       error.value = (err as Error).message;
     }
@@ -155,7 +166,8 @@ export default function FaceStage(props: {
       })
       .catch((err) => {
         if (memeBlob.current === blob) {
-          error.value = err.message || "Couldn't load that meme image. Try another one.";
+          error.value = err.message ||
+            "Couldn't load that meme image. Try another one.";
         }
       })
       .finally(() => {
@@ -171,7 +183,9 @@ export default function FaceStage(props: {
   }
 
   async function addFaces(list: FileList | null | undefined) {
-    const incoming = Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
+    const incoming = Array.from(list ?? []).filter((f) =>
+      f.type.startsWith("image/")
+    );
     if (incoming.length === 0) return;
     validating.value = true;
     error.value = null;
@@ -187,7 +201,9 @@ export default function FaceStage(props: {
         try {
           const faces = await detectFaces(file, "source");
           if (faces.length === 0) {
-            return { error: `No face found in "${file.name}" — photo not added.` };
+            return {
+              error: `No face found in "${file.name}" — photo not added.`,
+            };
           }
           const objectUrl = URL.createObjectURL(file);
           try {
@@ -196,7 +212,9 @@ export default function FaceStage(props: {
             URL.revokeObjectURL(objectUrl);
           }
         } catch (err) {
-          return { error: `Couldn't check "${file.name}": ${(err as Error).message}` };
+          return {
+            error: `Couldn't check "${file.name}": ${(err as Error).message}`,
+          };
         }
       }),
     );
@@ -219,7 +237,9 @@ export default function FaceStage(props: {
   function removeFace(index: number) {
     const next: Record<number, number> = {};
     for (const [memeIdx, srcIdx] of Object.entries(mapping.value)) {
-      if (srcIdx !== index) next[Number(memeIdx)] = srcIdx > index ? srcIdx - 1 : srcIdx;
+      if (srcIdx !== index) {
+        next[Number(memeIdx)] = srcIdx > index ? srcIdx - 1 : srcIdx;
+      }
     }
     mapping.value = next;
     commitFaces(
@@ -227,8 +247,9 @@ export default function FaceStage(props: {
       facePreviews.value.filter((_, i) => i !== index),
     );
     const active = activeFace.value;
-    if (active === index) activeFace.value = faceFiles.value.length > 0 ? 0 : null;
-    else if (active !== null && active > index) activeFace.value = active - 1;
+    if (active === index) {
+      activeFace.value = faceFiles.value.length > 0 ? 0 : null;
+    } else if (active !== null && active > index) activeFace.value = active - 1;
   }
 
   function clearFaces() {
@@ -243,8 +264,14 @@ export default function FaceStage(props: {
     const rect = imageRef.current!.getBoundingClientRect();
     const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
     return {
-      x: clamp((e.clientX - rect.left) / rect.width * natural.value.w, natural.value.w),
-      y: clamp((e.clientY - rect.top) / rect.height * natural.value.h, natural.value.h),
+      x: clamp(
+        (e.clientX - rect.left) / rect.width * natural.value.w,
+        natural.value.w,
+      ),
+      y: clamp(
+        (e.clientY - rect.top) / rect.height * natural.value.h,
+        natural.value.h,
+      ),
     };
   }
 
@@ -267,7 +294,8 @@ export default function FaceStage(props: {
     } else if (activeFace.value !== null) {
       mapping.value = { ...mapping.value, [index]: activeFace.value };
     } else {
-      error.value = "Add a face photo first, then click a face in the meme to assign it.";
+      error.value =
+        "Add a face photo first, then click a face in the meme to assign it.";
     }
   }
 
@@ -350,7 +378,9 @@ export default function FaceStage(props: {
   const pct = (box: Box) => {
     const { w, h } = natural.value;
     return `left:${box[0] / w * 100}%;top:${box[1] / h * 100}%;` +
-      `width:${(box[2] - box[0]) / w * 100}%;height:${(box[3] - box[1]) / h * 100}%;`;
+      `width:${(box[2] - box[0]) / w * 100}%;height:${
+        (box[3] - box[1]) / h * 100
+      }%;`;
   };
 
   // ── Swap ──────────────────────────────────────────────────────────────────
@@ -376,7 +406,10 @@ export default function FaceStage(props: {
         form.append("face_map", JSON.stringify(remapped));
       }
       if (manual.value.length > 0) {
-        form.append("manual_faces", JSON.stringify(manual.value.map((f) => f.box)));
+        form.append(
+          "manual_faces",
+          JSON.stringify(manual.value.map((f) => f.box)),
+        );
       }
       const o = options.value;
       form.append("swap_model", o.swapModel);
@@ -385,7 +418,9 @@ export default function FaceStage(props: {
       form.append("occlusion", String(o.occlusion));
       form.append("upscaler", o.upscaler);
 
-      const res = await ensureOk(await fetch("/api/swap", { method: "POST", body: form }));
+      const res = await ensureOk(
+        await fetch("/api/swap", { method: "POST", body: form }),
+      );
       const blob = await res.blob();
       let info = null;
       try {
@@ -411,19 +446,26 @@ export default function FaceStage(props: {
   let hint = "";
   if (faceFiles.value.length === 0) hint = "Add a face photo to get started.";
   else if (detecting.value) hint = "Looking for faces…";
-  else if (allFaces.length === 0) hint = "Draw a box on the meme where the face should go.";
-  else if (notReady.length > 0) hint = "Download the selected model(s) above first.";
-  else if (!tosAccepted.value) hint = "Accept the terms to continue.";
+  else if (allFaces.length === 0) {
+    hint = "Draw a box on the meme where the face should go.";
+  } else if (notReady.length > 0) {
+    hint = "Download the selected model(s) above first.";
+  } else if (!tosAccepted.value) hint = "Accept the terms to continue.";
   else if (mappedCount === 0) {
     hint = allFaces.length === 1
       ? "The face will be swapped automatically."
       : "No faces assigned — every face will be swapped automatically. Click a face to choose who goes where.";
   } else {
-    hint = `${mappedCount} of ${allFaces.length} face${allFaces.length === 1 ? "" : "s"} will be swapped.`;
+    hint = `${mappedCount} of ${allFaces.length} face${
+      allFaces.length === 1 ? "" : "s"
+    } will be swapped.`;
   }
 
   return (
-    <div class="stage-panel face-stage" style={props.hidden ? "display:none" : ""}>
+    <div
+      class="stage-panel face-stage"
+      style={props.hidden ? "display:none" : ""}
+    >
       <div class="stage-header stage-header-flush">
         <h2 class="stage-title">Add your face</h2>
         <p class="stage-subtitle">
@@ -437,7 +479,9 @@ export default function FaceStage(props: {
           <p class="zone-label">
             🎭 {props.memeName || "Selected meme"}
             {detecting.value && <span class="spinner spinner-inline"></span>}
-            <span class="zone-label-note">Drag on the image to add a face box</span>
+            <span class="zone-label-note">
+              Drag on the image to add a face box
+            </span>
           </p>
           <div class="meme-preview-box">
             <div
@@ -471,12 +515,15 @@ export default function FaceStage(props: {
                 />
               )}
 
-              {natural.value.w > 0 && !detecting.value && allFaces.length === 0 &&
+              {natural.value.w > 0 && !detecting.value &&
+                allFaces.length === 0 &&
                 !drawStart.value && (
                 <div class="no-faces-hint">
                   <div class="no-faces-icon">✏️</div>
                   <strong>No faces found automatically</strong>
-                  <span>Click and drag to draw a box where the face should go</span>
+                  <span>
+                    Click and drag to draw a box where the face should go
+                  </span>
                 </div>
               )}
 
@@ -487,11 +534,13 @@ export default function FaceStage(props: {
                   <div
                     key={index}
                     data-face-index={index}
-                    class={`face-selection-box ${src !== undefined ? "selected" : ""} ${
-                      isManual ? "manual-face" : ""
-                    }`}
+                    class={`face-selection-box ${
+                      src !== undefined ? "selected" : ""
+                    } ${isManual ? "manual-face" : ""}`}
                     style={pct(face.box)}
-                    title={src !== undefined ? "Click to unassign" : "Click to assign the active photo"}
+                    title={src !== undefined
+                      ? "Click to unassign"
+                      : "Click to assign the active photo"}
                   >
                     {isManual && (
                       <button
@@ -519,7 +568,12 @@ export default function FaceStage(props: {
               </div>
             )}
           </div>
-          <button id="change-meme-btn" type="button" class="back-btn change-meme-btn" onClick={props.onBack}>
+          <button
+            id="change-meme-btn"
+            type="button"
+            class="back-btn change-meme-btn"
+            onClick={props.onBack}
+          >
             ← Change meme
           </button>
         </div>
@@ -532,13 +586,17 @@ export default function FaceStage(props: {
               {facePreviews.value.map((src, i) => (
                 <div
                   key={i}
-                  class={`uploaded-face-item ${activeFace.value === i ? "active" : ""}`}
+                  class={`uploaded-face-item ${
+                    activeFace.value === i ? "active" : ""
+                  }`}
                   role="button"
                   tabIndex={0}
                   aria-pressed={activeFace.value === i}
                   onClick={() => activeFace.value = i}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") activeFace.value = i;
+                    if (e.key === "Enter" || e.key === " ") {
+                      activeFace.value = i;
+                    }
                   }}
                 >
                   <img src={src} alt={`Face photo ${i + 1}`} />
@@ -553,7 +611,9 @@ export default function FaceStage(props: {
                   >
                     ✕
                   </button>
-                  {activeFace.value === i && <div class="active-face-badge">Active</div>}
+                  {activeFace.value === i && (
+                    <div class="active-face-badge">Active</div>
+                  )}
                 </div>
               ))}
             </div>
@@ -561,14 +621,16 @@ export default function FaceStage(props: {
 
           <div
             id="face-drop-zone"
-            class={`upload-zone multi-upload ${dragOver.value ? "drag-over" : ""} ${
-              validating.value ? "disabled" : ""
-            }`}
+            class={`upload-zone multi-upload ${
+              dragOver.value ? "drag-over" : ""
+            } ${validating.value ? "disabled" : ""}`}
             role="button"
             tabIndex={0}
             onClick={() => !validating.value && inputRef.current?.click()}
             onKeyDown={(e) => {
-              if ((e.key === "Enter" || e.key === " ") && !validating.value) inputRef.current?.click();
+              if (
+                (e.key === "Enter" || e.key === " ") && !validating.value
+              ) inputRef.current?.click();
             }}
             onDragOver={(e) => {
               e.preventDefault();
@@ -593,9 +655,14 @@ export default function FaceStage(props: {
                   <>
                     <span class="upload-icon">➕</span>
                     <p class="upload-main-text">
-                      {facePreviews.value.length > 0 ? "Add another photo" : "Add a face photo"}
+                      {facePreviews.value.length > 0
+                        ? "Add another photo"
+                        : "Add a face photo"}
                     </p>
-                    <p class="upload-hint">JPEG, PNG or WebP · max 20 MB · clear, front-facing works best</p>
+                    <p class="upload-hint">
+                      JPEG, PNG or WebP · max 20 MB · clear, front-facing works
+                      best
+                    </p>
                   </>
                 )}
             </div>
@@ -611,7 +678,11 @@ export default function FaceStage(props: {
           />
 
           {facePreviews.value.length > 0 && (
-            <button type="button" class="back-btn clear-faces-btn" onClick={clearFaces}>
+            <button
+              type="button"
+              class="back-btn clear-faces-btn"
+              onClick={clearFaces}
+            >
               🗑️ Clear saved faces
             </button>
           )}
@@ -646,10 +717,12 @@ export default function FaceStage(props: {
           />
           <span>
             I agree to the{" "}
-            <a href="/tos" target="_blank" class="tos-link">Terms of Service</a>, have
-            permission to use these faces, will not create non-consensual explicit
-            content or use this for harassment, and understand my photos are{" "}
-            <strong>never stored</strong> by the server.
+            <a href="/tos" target="_blank" class="tos-link">
+              Terms of Service
+            </a>, have permission to use these faces, will not create
+            non-consensual explicit content or use this for harassment, and
+            understand my photos are <strong>never saved</strong>{" "}
+            by the server and results are labelled <strong>AI-edited</strong>.
           </span>
         </label>
       </div>

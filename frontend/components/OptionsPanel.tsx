@@ -71,7 +71,8 @@ export default function OptionsPanel(props: {
   const { models, options } = props;
   if (!models) return null;
 
-  const ofKind = (kind: ModelKind) => models.models.filter((m) => m.kind === kind);
+  const ofKind = (kind: ModelKind) =>
+    models.models.filter((m) => m.kind === kind);
   const byId = (id: string) => models.models.find((m) => m.id === id);
   const set = (patch: Partial<SwapOptions>) =>
     props.onChange({ ...options, ...patch });
@@ -111,7 +112,9 @@ export default function OptionsPanel(props: {
         </div>
 
         <div class="option-field">
-          <label class="config-label" for="opt-enhancer">Face restoration</label>
+          <label class="config-label" for="opt-enhancer">
+            Face restoration
+          </label>
           <select
             id="opt-enhancer"
             class="search-input"
@@ -188,13 +191,11 @@ export default function OptionsPanel(props: {
             />
             <span>Keep things covering the face</span>
           </label>
-          {options.occlusion
-            ? status(OCCLUDER_ID)
-            : (
-              <p class="option-desc">
-                Hands, glasses, hair or text in front of a face stay on top.
-              </p>
-            )}
+          {options.occlusion ? status(OCCLUDER_ID) : (
+            <p class="option-desc">
+              Hands, glasses, hair or text in front of a face stay on top.
+            </p>
+          )}
         </div>
       </div>
     </details>

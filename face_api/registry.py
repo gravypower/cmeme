@@ -20,7 +20,11 @@ logger = logging.getLogger("cmeme.registry")
 ort.set_default_logger_severity(3)  # hide per-model graph warnings
 
 MODELS_DIR = Path(os.environ.get("MODELS_DIR") or Path(__file__).parent / "models")
-ALLOW_DOWNLOAD = os.environ.get("ALLOW_MODEL_DOWNLOAD", "1").lower() not in ("0", "false", "no")
+# 1 = anyone using the app can download optional models; core = only the core
+# models are fetched, at startup; 0 = never download anything.
+_download_mode = os.environ.get("ALLOW_MODEL_DOWNLOAD", "1").strip().lower()
+ALLOW_CORE_DOWNLOAD = _download_mode not in ("0", "false", "no")
+ALLOW_DOWNLOAD = ALLOW_CORE_DOWNLOAD and _download_mode != "core"
 # Optional (non-core) sessions kept in memory at once; the oldest is evicted.
 MAX_LOADED_MODELS = int(os.environ.get("MAX_LOADED_MODELS", "4"))
 
@@ -266,8 +270,8 @@ def start_download(model_id: str, wait: bool = False) -> dict:
     spec = get_spec(model_id)
     if spec.installed:
         return {"status": "installed"}
-    if not ALLOW_DOWNLOAD:
-        raise PermissionError("Model downloads are disabled on this server (ALLOW_MODEL_DOWNLOAD=0).")
+    if not (ALLOW_CORE_DOWNLOAD if spec.core else ALLOW_DOWNLOAD):
+        raise PermissionError("Model downloads are disabled on this server (see ALLOW_MODEL_DOWNLOAD).")
     with _download_lock:
         progress = _downloads.get(model_id)
         if progress is None or progress["status"] == "error":
@@ -285,7 +289,7 @@ def start_download(model_id: str, wait: bool = False) -> dict:
 def ensure_core_models() -> list[str]:
     """Fetch any missing core model. Returns the ids that are still missing."""
     for spec in CATALOG.values():
-        if spec.core and not spec.installed and ALLOW_DOWNLOAD:
+        if spec.core and not spec.installed and ALLOW_CORE_DOWNLOAD:
             start_download(spec.id, wait=True)
     return [s.id for s in CATALOG.values() if s.core and not s.installed]
 

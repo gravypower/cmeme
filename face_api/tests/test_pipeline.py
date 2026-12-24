@@ -1,4 +1,5 @@
 import sys
+import time
 from pathlib import Path
 
 import cv2
@@ -90,6 +91,19 @@ def test_detection_cache_expires_and_is_forgotten(monkeypatch):
     assert not pipeline._cache                              # dropped after a swap
 
 
+def test_detection_cache_expires_without_another_request(monkeypatch):
+    monkeypatch.setattr(pipeline, "detect_meme_faces", lambda img: [])
+    monkeypatch.setattr(pipeline, "_CACHE_TTL", 0.05)
+    pipeline._cache.clear()
+    with pipeline._lock:
+        pipeline._meme_faces(b"b", None)
+        assert pipeline._cache
+    deadline = time.monotonic() + 5
+    while pipeline._cache and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not pipeline._cache
+
+
 def test_manual_face_is_clamped_and_validated():
     face = pipeline._manual_face([-20, 10, 80, 500], 100, 100)
     assert face.bbox.tolist() == [0, 10, 80, 100] and face.kind == "manual"
@@ -121,5 +135,6 @@ def test_blank_image_has_no_faces_and_swap_reports_it():
     ok, buf = cv2.imencode(".png", np.full((64, 64, 3), 200, np.uint8))
     blank = buf.tobytes()
     assert pipeline.detect(blank, "source") == []
+    assert pipeline.detect(blank, "meme") == []             # runs the cartoon fallback too
     with pytest.raises(ValueError, match="No face detected in source photo #1"):
         pipeline.swap(blank, [blank])

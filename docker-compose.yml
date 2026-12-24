@@ -3,14 +3,15 @@ services:
     build:
       context: ./face_api
     ports:
-      - "8001:8001"
+      # Local machine only: other devices must go through the frontend.
+      - "127.0.0.1:8001:8001"
     volumes:
       # Models are stored on the host so they survive container rebuilds.
       - ./face_api/models:/app/models
     environment:
       - MODELS_DIR=/app/models
-      # Set to 0 on a public deployment to stop visitors triggering downloads.
-      - ALLOW_MODEL_DOWNLOAD=${ALLOW_MODEL_DOWNLOAD:-1}
+      # core = fetch the core models at startup, but no downloads from the UI.
+      - ALLOW_MODEL_DOWNLOAD=${ALLOW_MODEL_DOWNLOAD:-core}
     restart: unless-stopped
     networks:
       - cmeme

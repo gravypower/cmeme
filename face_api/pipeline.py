@@ -1,7 +1,8 @@
-"""The swap pipeline: decode → detect → assign → swap → restore → upscale → encode."""
+"""The swap pipeline: decode → detect → assign → swap → restore → upscale → label → encode."""
 from __future__ import annotations
 
 import hashlib
+import io
 import threading
 import time
 from collections import OrderedDict
@@ -9,12 +10,16 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
+from PIL import Image
 
+import label
 import registry
 from detection import Face, detect_meme_faces, detect_real_faces
 from processors import Enhancer, Occluder, Swapper, Upscaler, paste_face
 
 MAX_PIXELS = 36_000_000
+TOO_LARGE = "Image is too large (max 36 megapixels)."
+UNREADABLE = "Could not decode image — make sure it is a valid JPEG, PNG or WebP."
 SAME_PERSON_SIMILARITY = 0.4
 
 # One inference at a time: keeps memory predictable and model loading simple.
@@ -30,12 +35,24 @@ class SwapOptions:
     upscaler: str = "none"
 
 
+def _check_header(data: bytes) -> None:
+    """Reject oversized images from the header alone, before decoding any pixels."""
+    try:
+        with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as header:
+            width, height = header.size
+    except Image.DecompressionBombError:
+        raise ValueError(TOO_LARGE) from None
+    except Exception:  # noqa: BLE001 - malformed files raise many different types
+        raise ValueError(UNREADABLE) from None
+    if width * height > MAX_PIXELS:
+        raise ValueError(TOO_LARGE)
+
+
 def decode_image(data: bytes) -> np.ndarray:
+    _check_header(data)
     img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
     if img is None:
-        raise ValueError("Could not decode image — make sure it is a valid JPEG, PNG or WebP.")
-    if img.shape[0] * img.shape[1] > MAX_PIXELS:
-        raise ValueError("Image is too large (max 36 megapixels).")
+        raise ValueError(UNREADABLE)
     return img
 
 
@@ -49,7 +66,8 @@ def encode_image(img: np.ndarray) -> bytes:
 # ── Detection cache (the UI detects first, then swaps the same image) ────────
 #
 # Kept only briefly: an entry is dropped as soon as a swap using it completes,
-# and never lives longer than _CACHE_TTL, in line with the no-retention policy.
+# and a timer removes it after _CACHE_TTL even if no other request arrives. The
+# terms page tells users about this, so keep the two in step.
 
 _cache: OrderedDict[str, tuple[list[Face], float]] = OrderedDict()
 _CACHE_SIZE = 64
@@ -60,16 +78,32 @@ def _cache_key(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
 
 
-def _meme_faces(data: bytes, img: np.ndarray) -> list[Face]:
+def _drop_expired() -> None:
     now = time.monotonic()
-    for stale in [k for k, (_, ts) in _cache.items() if now - ts > _CACHE_TTL]:
+    for stale in [k for k, (_, ts) in _cache.items() if now - ts >= _CACHE_TTL]:
         del _cache[stale]
+
+
+def _expire_later() -> None:
+    def run():
+        with _lock:
+            _drop_expired()
+
+    timer = threading.Timer(_CACHE_TTL, run)
+    timer.daemon = True
+    timer.start()
+
+
+def _meme_faces(data: bytes, img: np.ndarray) -> list[Face]:
+    """Cached detection. Callers must hold _lock."""
+    _drop_expired()
     key = _cache_key(data)
     if key in _cache:
         _cache.move_to_end(key)
         return _cache[key][0]
     faces = detect_meme_faces(img)
-    _cache[key] = (faces, now)
+    _cache[key] = (faces, time.monotonic())
+    _expire_later()
     while len(_cache) > _CACHE_SIZE:
         _cache.popitem(last=False)
     return faces
@@ -212,4 +246,4 @@ def swap(meme_data: bytes, source_data: list[bytes], face_map: dict | None = Non
         "device": registry.device(),
         "ms": round((time.perf_counter() - started) * 1000),
     }
-    return encode_image(result), info
+    return label.add_metadata(encode_image(label.add_badge(result))), info

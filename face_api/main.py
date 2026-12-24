@@ -7,6 +7,7 @@ from fastapi.responses import Response
 
 import pipeline
 import registry
+from guard import UploadGuard
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("cmeme")
@@ -14,6 +15,12 @@ logger = logging.getLogger("cmeme")
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_SOURCE_FACES = 8
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+_FORM_OVERHEAD = 1024 * 1024
+# path → (max body bytes, max requests at once)
+UPLOAD_LIMITS = {
+    "/detect_faces": (MAX_UPLOAD_BYTES + _FORM_OVERHEAD, 24),
+    "/swap": ((MAX_SOURCE_FACES + 1) * MAX_UPLOAD_BYTES + _FORM_OVERHEAD, 4),
+}
 
 
 @asynccontextmanager
@@ -35,6 +42,7 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+app.add_middleware(UploadGuard, limits=UPLOAD_LIMITS)
 
 
 def _read(upload: UploadFile, label: str) -> bytes:
@@ -125,7 +133,7 @@ def swap(
     occlusion: bool = Form(False, description="Keep objects covering the face (needs xseg_1)"),
     upscaler: str = Form("none", description="Upscaler id from /models, or 'none'"),
 ):
-    """Swap faces and return the result as a PNG.
+    """Swap faces and return the result as a PNG labelled "AI-edited".
 
     Without `face_map`, every person in the meme gets a source face in turn
     (the same person appearing twice gets the same face). Indices in

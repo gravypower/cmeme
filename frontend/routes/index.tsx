@@ -6,7 +6,10 @@ export default function Home() {
     <>
       <Head>
         <title>CMeme – AI Meme Face Swapper</title>
-        <meta name="description" content="Swap faces into any meme with a choice of AI face-swap, restoration and upscaling models." />
+        <meta
+          name="description"
+          content="Swap faces into any meme with a choice of AI face-swap, restoration and upscaling models."
+        />
       </Head>
 
       <div class="app">
@@ -15,7 +18,9 @@ export default function Home() {
           <div class="header-inner">
             <div class="logo">
               <span class="logo-icon">😂</span>
-              <span class="logo-text">C<span class="logo-accent">Meme</span></span>
+              <span class="logo-text">
+                C<span class="logo-accent">Meme</span>
+              </span>
             </div>
             <p class="header-tagline">AI Meme Face Swapper</p>
           </div>
@@ -28,7 +33,10 @@ export default function Home() {
 
         {/* Footer */}
         <footer class="footer">
-          <p>Built with 🦕 Deno Fresh + 🐍 ONNX Runtime · <a href="/tos">Terms</a></p>
+          <p>
+            Built with 🦕 Deno Fresh + 🐍 ONNX Runtime ·{" "}
+            <a href="/tos">Terms</a>
+          </p>
         </footer>
       </div>
     </>

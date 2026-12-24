@@ -86,7 +86,8 @@ export default function ResultStage(props: {
         </div>
       </div>
 
-      {notice.value && <p class="result-notice" role="status">{notice.value}</p>}
+      {notice.value && <p class="result-notice" role="status">{notice.value}
+      </p>}
 
       <div class="result-image-wrapper">
         <div class="compare">
