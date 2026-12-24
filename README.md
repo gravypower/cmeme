@@ -52,6 +52,7 @@ host, so they survive rebuilds.
 | Variant | Command |
 |---------|---------|
 | NVIDIA GPU | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build` |
+| Rust backend (CPU only) | `docker compose -f docker-compose.yml -f docker-compose.rust.yml up --build` |
 | Frontend hot reload | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build` |
 | Public Cloudflare Tunnel | copy `.env.example` to `.env`, set the token, then `docker compose --profile tunnel up` |
 
@@ -73,6 +74,27 @@ deno task start
 
 For an NVIDIA GPU without Docker, install `onnxruntime-gpu[cuda,cudnn]`
 instead of `onnxruntime`.
+
+## Rust backend
+
+`face_api_rs/` is a port of the Python API with the same endpoints, settings and
+model files, so the frontend works with either. Differences: there is no
+interactive `/docs` page, `HOST` (default `127.0.0.1`) and `PORT` (default
+`8001`) set the address, and Docker GPU support isn't set up yet.
+
+```powershell
+cd face_api_rs
+$env:MODELS_DIR = "../face_api/models"
+cargo run --release
+```
+
+Check it against the Python version (synthetic images, about 30 seconds):
+
+```powershell
+cd face_api_rs
+cargo test
+../face_api/.venv/Scripts/python tools/compare.py
+```
 
 ## Configuration
 
@@ -128,6 +150,7 @@ cmeme/
 │   ├── processors.py           ← swappers, restorers, occluder, upscaler
 │   ├── geometry.py             ← alignment, masks, paste-back
 │   └── models/                 ← downloaded weights (gitignored)
+├── face_api_rs/                ← Rust port of the backend (same modules)
 └── frontend/                   ← Deno Fresh app
     ├── islands/SwapForm.tsx    ← the wizard
     ├── components/             ← Browse / Face / Options / Result stages
