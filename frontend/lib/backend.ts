@@ -38,7 +38,9 @@ export async function proxy(req: Request, path: string): Promise<Response> {
       body: req.body,
     });
   } catch {
-    return json({ error: "Could not reach the face-swap backend. Is it running?" }, 503);
+    return json({
+      error: "Could not reach the face-swap backend. Is it running?",
+    }, 503);
   }
 
   if (!res.ok) return json({ error: await errorMessage(res) }, res.status);
@@ -61,17 +63,25 @@ export async function cachedJson(
 ): Promise<Response> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < ttlMs) {
-    return new Response(hit.body, { headers: { "Content-Type": "application/json" } });
+    return new Response(hit.body, {
+      headers: { "Content-Type": "application/json" },
+    });
   }
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`upstream ${res.status}`);
     const body = JSON.stringify(pick(await res.json()));
     cache.set(url, { at: Date.now(), body });
-    return new Response(body, { headers: { "Content-Type": "application/json" } });
+    return new Response(body, {
+      headers: { "Content-Type": "application/json" },
+    });
   } catch {
     // Serve stale data rather than an empty grid when upstream hiccups.
-    if (hit) return new Response(hit.body, { headers: { "Content-Type": "application/json" } });
+    if (hit) {
+      return new Response(hit.body, {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     return json({ error: "Could not load memes right now." }, 502);
   }
 }

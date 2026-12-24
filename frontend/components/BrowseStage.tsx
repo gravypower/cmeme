@@ -96,7 +96,12 @@ function Grid<T extends { id: string; name: string }>(props: {
 }
 
 function SearchRow(
-  props: { id: string; placeholder: string; value: string; onInput: (v: string) => void },
+  props: {
+    id: string;
+    placeholder: string;
+    value: string;
+    onInput: (v: string) => void;
+  },
 ) {
   return (
     <div class="browse-search-row">
@@ -292,8 +297,8 @@ function UploadMeme({ onSelect }: { onSelect: OnSelect }) {
         <div class="upload-placeholder">
           <span class="upload-icon">🖼️</span>
           <p class="upload-main-text">
-            Drop an image here, <span class="upload-link">browse</span>, or
-            paste with Ctrl+V
+            Drop an image here,{" "}
+            <span class="upload-link">browse</span>, or paste with Ctrl+V
           </p>
           <p class="upload-hint">JPEG, PNG or WebP · max 20 MB</p>
         </div>
@@ -357,7 +362,11 @@ export default function BrowseStage(props: {
               >
                 ⬇ Download
               </a>
-              <button type="button" class="back-btn" onClick={props.onClearLast}>
+              <button
+                type="button"
+                class="back-btn"
+                onClick={props.onClearLast}
+              >
                 ✕ Clear
               </button>
             </div>

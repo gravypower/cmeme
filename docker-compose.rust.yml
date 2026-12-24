@@ -1,0 +1,9 @@
+# Use the Rust backend instead of the Python one (CPU only for now):
+#   docker compose -f docker-compose.yml -f docker-compose.rust.yml up --build
+services:
+  face_api:
+    image: cmeme-face-api-rust
+    build:
+      context: ./face_api_rs
+    healthcheck:
+      test: ["CMD", "cmeme-api", "healthcheck"]

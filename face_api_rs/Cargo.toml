@@ -1,0 +1,39 @@
+[package]
+name = "cmeme-api"
+version = "2.0.0"
+edition = "2024"
+description = "CMeme face swap API"
+publish = false
+
+[features]
+# NVIDIA GPU acceleration.
+cuda = ["ort/cuda"]
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["multipart"] }
+half = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+# Release candidates can change their API, so this one is pinned exactly.
+ort = { version = "=2.0.0-rc.15", features = ["half"] }
+crc32fast = "1"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ureq = "3"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body = "1"
+tokio = { version = "1", features = ["io-util"] }
+
+[lints.clippy]
+excessive_precision = "allow" # landmark templates are kept as published
+chunks_exact_to_as_chunks = "allow"
+
+# Image maths is far too slow unoptimised, even for tests.
+[profile.dev]
+opt-level = 2

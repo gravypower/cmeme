@@ -17,7 +17,11 @@ function StepIndicator({ stage }: { stage: Stage }) {
         <div key={i} style="display: contents;">
           <div
             class={`step ${
-              stage === i ? "step-active" : stage > i ? "step-done" : "step-pending"
+              stage === i
+                ? "step-active"
+                : stage > i
+                ? "step-done"
+                : "step-pending"
             }`}
           >
             <span class="step-num">{stage > i ? "✓" : i + 1}</span>
